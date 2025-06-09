@@ -1,0 +1,6 @@
+pandas
+matplotlib
+spacy
+nltk
+networkx
+scikit-learn
