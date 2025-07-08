@@ -1,26 +1,40 @@
 import pandas as pd
 import matplotlib.pyplot as plt
+import io
 
-def draw_keyword_trend(csv_file):
-    df = pd.read_csv(csv_file)
+def draw_keyword_trend(file_path, keywords, save_path=None):
+    df = pd.read_csv(file_path)
     df['date'] = pd.to_datetime(df['date'], errors='coerce', utc=True)
-    df = df.dropna(subset=['date'])  # Drop rows where date couldn't be parsed
+    df = df[df['date'].notnull()]
+    df['month'] = df['date'].dt.to_period('M').dt.to_timestamp()
+    
+    # Filter dates
+    df = df[df['month'] >= pd.Timestamp("1999-01-01")]
 
+    # Ensure keywords is a list
+    if not keywords or not isinstance(keywords, list):
+        return "No valid keywords provided."
 
-    df = df.dropna(subset=['date', 'body'])
+    # Build time series of keyword mentions
+    monthly_counts = pd.DataFrame(index=sorted(df['month'].unique()))
+    for keyword in keywords:
+        monthly_counts[keyword] = df.groupby('month')['body'].apply(
+            lambda x: x.str.contains(rf'\b{keyword}\b', case=False, na=False).sum()
+        )
 
-    keyword = input("Enter keyword to track over time: ").strip().lower()
-    df['contains_keyword'] = df['body'].str.lower().str.contains(keyword)
-
-    df['month'] = df['date'].dt.to_period('M')
-    monthly_counts = df[df['contains_keyword']].groupby('month').size()
-
-    plt.figure(figsize=(12, 6))
-    monthly_counts.plot(kind='line', marker='o')
-    plt.title(f"Frequency of Keyword: '{keyword}' Over Time")
+    # Plotting
+    plt.figure(figsize=(14, 7))
+    monthly_counts.plot.area(alpha=0.6)
+    plt.title("📈 Keyword Mentions Over Time (Stacked Area Chart)")
     plt.xlabel("Month")
     plt.ylabel("Mentions")
-    plt.xticks(rotation=45)
-    plt.grid(True)
+    plt.grid(True, linestyle="--", alpha=0.5)
+    plt.legend(title="Keywords")
     plt.tight_layout()
-    plt.show()
+    
+    if save_path:
+        plt.savefig(save_path, format='png', bbox_inches='tight')
+        print("✅ Keyword trend graph saved:", save_path)
+    else:
+        plt.show()
+
